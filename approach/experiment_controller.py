@@ -730,13 +730,13 @@ def binomial(u: str, v: str, M: nx.MultiDiGraph, models: list[object], entity_to
         while len(allset_v) < min(len_vv*sample,1000):
             kg_neg_triple_tuple = tuple(map(random.choice, map(list, [range(alltriples.num_relations),range(alltriples.num_entities)] )))
             kg_neg_triple_tuple = (kg_neg_triple_tuple[1], kg_neg_triple_tuple[0], entity_to_id_map[v])
-            if kg_neg_triple_tuple not in all_triples_set and kg_neg_triple_tuple not in allset_u:
+            if kg_neg_triple_tuple not in all_triples_set and kg_neg_triple_tuple not in allset_v:
                 if first:
                     first = False
                     rslt_torch_v = torch.LongTensor([kg_neg_triple_tuple[0],kg_neg_triple_tuple[1],kg_neg_triple_tuple[2]])
-                    rslt_torch_v = rslt_torch_u.resize_(1,3)
+                    rslt_torch_v = rslt_torch_v.resize_(1,3)
                 else:
-                    rslt_torch_v = torch.cat((rslt_torch_u, torch.LongTensor([kg_neg_triple_tuple[0],kg_neg_triple_tuple[1],kg_neg_triple_tuple[2]]).resize_(1,3)))
+                    rslt_torch_v = torch.cat((rslt_torch_v, torch.LongTensor([kg_neg_triple_tuple[0],kg_neg_triple_tuple[1],kg_neg_triple_tuple[2]]).resize_(1,3)))
                 allset_v.add(kg_neg_triple_tuple)
 
     first = True
