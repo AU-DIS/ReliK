@@ -1,0 +1,29 @@
+name: relik
+channels:
+  - conda-forge
+dependencies:
+  # Python 3.10 is supported by the original NumPy/SciPy/PyTorch versions.
+  - python=3.10
+  - pip=24.0
+  - pip:
+      # Match approach/requirements.txt; use the canonical package names.
+      - more-itertools==9.0.0
+      - networkx==2.8.4
+      - numpy==1.22.4
+      - pandas==1.5.2
+      - pykeen==1.10.1
+      - scikit-learn==1.2.0
+      - scipy==1.8.1
+      - torch==1.13.0
+      # Compatibility pins for this older PyKEEN/PyTorch stack.
+      # torch-max-mem 0.0.5 and newer require PyTorch >=2.0.
+      - torch-max-mem==0.0.4
+      - torch-ppr==0.0.8
+      - class-resolver==0.3.10
+      - pystow==0.4.9
+      - optuna==3.1.1
+      - dataclasses-json==0.5.14
+      - protobuf==3.20.3
+      # Plotting imports used by the legacy experiments.
+      - matplotlib==3.6.3
+      - seaborn==0.12.2
