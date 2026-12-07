@@ -49,6 +49,43 @@ def preflight(args):
             raise ValueError(f"{dataset}: only {count} saved subgraphs; requested {args.n_subgraphs}")
 
 
+def preparation_needed(args, dataset, embedding):
+    if any(not path.is_file() for path in artifact_paths(dataset, embedding, args.subgraphs)):
+        return True
+    path = ROOT / "approach" / "KFold" / f"{dataset}_5_fold" / f"subgraphs_{args.subgraphs}.csv"
+    with path.open(newline="") as handle:
+        return sum(1 for _ in csv.reader(handle)) < args.n_subgraphs
+
+
+def ensure_prepared(args, output):
+    """Prepare artifacts once, outside every measured benchmark subprocess."""
+    if args.skip_preprocessing:
+        return
+    for dataset in args.datasets:
+        for embedding in args.embeddings:
+            if not preparation_needed(args, dataset, embedding):
+                continue
+            run_dir = output / "preprocessing" / dataset / embedding
+            run_dir.mkdir(parents=True)
+            command = [
+                sys.executable, str(ROOT / "approach" / "prepare_relik_benchmark.py"),
+                "-d", dataset, "-e", embedding, "-s", str(args.subgraphs),
+                "-n", str(args.n_subgraphs), "--seed", str(args.seed),
+            ]
+            with (run_dir / "command.json").open("x") as handle:
+                json.dump(command, handle, indent=2)
+            log_path = run_dir / "run.log"
+            print(f"Preparing {dataset} / {embedding} (not timed; may train models). Log: {log_path}", flush=True)
+            start = time.perf_counter()
+            with log_path.open("x") as log:
+                process = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+            with (run_dir / "measurement.json").open("x") as handle:
+                json.dump({"wall_seconds": time.perf_counter() - start,
+                           "returncode": process.returncode, "included_in_summary": False}, handle, indent=2)
+            if process.returncode:
+                raise RuntimeError(f"Preprocessing failed ({process.returncode}); see {log_path}")
+
+
 def original_workspace(run_dir, dataset, embedding):
     """Keep the original CLI's score/timing writes away from existing outputs."""
     approach = run_dir / "approach"
@@ -129,6 +166,7 @@ def parse_args(argv=None):
     parser.add_argument("--chunksize", type=parallel.positive_int, default=8)
     parser.add_argument("--torch-threads", type=parallel.positive_int, default=1)
     parser.add_argument("--output-dir", type=Path, help="new directory, must not already exist")
+    parser.add_argument("--skip-preprocessing", action="store_true", help="require existing artifacts instead of creating missing ones")
     args = parser.parse_args(argv)
     args.datasets = list(dict.fromkeys(args.datasets))
     args.embeddings = list(dict.fromkeys(args.embeddings))
@@ -142,11 +180,14 @@ def main(argv=None):
         ROOT / "approach" / "scoreData" / "runtime_comparisons" /
         datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     )
-    preflight(args)
+    if "Yago2" in args.datasets:
+        raise ValueError("Yago2 is not supported by this benchmark")
     output.mkdir(parents=True, exist_ok=False)
     with (output / "configuration.json").open("x") as handle:
         json.dump({**vars(args), "output_dir": str(output), "python": sys.executable,
                    "metric": "median end-to-end subprocess wall time in seconds"}, handle, indent=2)
+    ensure_prepared(args, output)
+    preflight(args)
     versions = [None, *args.workers]
     for dataset in args.datasets:
         rows = []
