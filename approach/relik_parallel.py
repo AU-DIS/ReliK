@@ -14,6 +14,7 @@ from pathlib import Path
 import random
 import sys
 import time
+from types import SimpleNamespace
 from concurrent.futures import ProcessPoolExecutor
 
 
@@ -82,9 +83,26 @@ def build_tasks(graph, subgraphs, seed):
     return tasks
 
 
+def scoring_context(context):
+    """Exclude TriplesFactory's unpicklable label-vectorization caches.
+
+    The original scoring functions only read these two factory attributes.
+    Do not mutate the caller's context or the original factory.
+    """
+    factory = context["triples_factory"]
+    return {
+        **context,
+        "triples_factory": SimpleNamespace(
+            num_entities=int(factory.num_entities),
+            num_relations=int(factory.num_relations),
+        ),
+    }
+
+
 def run_tasks(tasks, context, heuristic, workers=1, chunksize=8, torch_threads=1):
     if min(workers, chunksize, torch_threads) < 1:
         raise ValueError("workers, chunksize and torch_threads must be positive")
+    context = scoring_context(context)
     if workers == 1:
         initialize_worker(context, heuristic, torch_threads)
         return [score_task(task) for task in tasks]
